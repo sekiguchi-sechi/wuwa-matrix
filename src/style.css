@@ -199,6 +199,19 @@ details.circ .ci b{display:block;color:var(--ink)}
 .toast button{background:var(--accent);color:var(--accent-ink);border:0;padding:3px 10px;font-weight:700;font-size:12px}
 @media (prefers-reduced-motion:reduce){ .toast{transition:none} }
 
+/* ---------- 演算力支援 ---------- */
+.supadd{flex:1;padding:3px 8px;font-size:12px;color:var(--muted);background:transparent;border-style:dashed;text-align:left}
+.supadd:hover{color:var(--ink)}
+.supbtn{border-color:var(--e-焦熱)}
+.card .badge.sup{background:var(--e-焦熱);color:var(--chip-ink)}
+.supinfo{font-size:12px;border:1px solid var(--e-焦熱);border-radius:6px;padding:8px;margin:6px 0 8px}
+.supinfo b,.supinfo small{display:block}
+.supinfo small{color:var(--muted);font-size:11px;margin-top:4px}
+.supcell{display:flex;flex-direction:column;gap:2px;text-align:center;min-width:0}
+.supcell small{font-size:10px;color:var(--muted)}
+.ownergrid .supcell:not(.ng) .card:not(.own){opacity:.75}
+.supcell.ng .card{opacity:.25;cursor:not-allowed}
+
 /* ---------- ローテ ---------- */
 .modal .box.wide{max-width:1000px}
 .mi{width:28px;height:28px;border-radius:50%;object-fit:cover;flex:none;background:var(--panel2);border:2px solid var(--ecol,var(--line));display:inline-flex;align-items:center;justify-content:center;font-family:"Shippori Mincho B1",serif;font-weight:800;font-size:12px;color:var(--ecol);vertical-align:middle}

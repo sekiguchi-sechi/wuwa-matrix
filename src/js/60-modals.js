@@ -89,7 +89,7 @@ async function saveAsImage() {
 async function copyTeamsText() {
   const p = period();
   const lines = [`【終焉マトリクス ${p ? p.label + " " + p.ver : ""}】`].concat(teams().map((t, i) =>
-    `${teamLabel(t, i)}: ${t.members.map(id => charById(id)?.name || id).join(" / ") || "（空）"}${rotById(t.rot) ? `　［ローテ: ${rotLabel(rotById(t.rot))}］` : ""}${t.memo ? `　※${t.memo}` : ""}`));
+    `${teamLabel(t, i)}: ${t.members.map(id => charById(id)?.name || id).join(" / ") || "（空）"}${rotById(t.rot) ? `　［ローテ: ${rotLabel(rotById(t.rot))}］` : ""}${supOf(t).length ? `　［${support().name}: ${supOf(t).map(charName).join("・")}］` : ""}${t.memo ? `　※${t.memo}` : ""}`));
   const text = lines.join("\n");
   try { await navigator.clipboard.writeText(text); toast("テキストをコピーしました"); }
   catch (e) { openModal("編成テキスト", `<textarea rows="12" readonly>${esc(text)}</textarea>`, ``); }

@@ -6,8 +6,9 @@ GitHub 操作は gh CLI（`C:\Program Files\GitHub CLI\gh.exe`、sekiguchi-sechi
 
 ## ファイル
 - `data.json` … マスタ（正本）。`{characters:[...], periods:[...], updatedAt, source, defaultPeriod}`
-  - characters: `{id("061"等3桁), name, attr(回折/気動/凝縮/消滅/焦熱/電導), rank(4|5), ver("3.7"), icon("img/c_xxx.webp" or ""), aliases?[別表記], upcoming?(true=未実装)}`
-  - periods: `{id("s2-3"), label("S2-3"), ver("ver3.7"), dates(表示用), start("YYYY-MM-DD" 必須), end("YYYY-MM-DD"|""), verified(true|false), crisis[担当名], twice[2回出撃可=ヒーラー枠+担当], circuits[{name,text}], enemies[{name, attr, icon, desc}], note?}`
+  - characters: `{id("061"等3桁), name, attr(回折/気動/凝縮/消滅/焦熱/電導), rank(4|5), ver("3.7"), icon("img/c_xxx.webp" or ""), aliases?[別表記], upcoming?(true=未実装), standard?(true=恒常★5・漂泊者。演算力支援の対象外)}`
+  - periods: `{id("s2-3"), label("S2-3"), ver("ver3.7"), dates(表示用), start("YYYY-MM-DD" 必須), end("YYYY-MM-DD"|""), verified(true|false), crisis[担当名], twice[2回出撃可=ヒーラー枠+担当], circuits[{name,text}], enemies[{name, attr, icon, desc}], support?{name,effect,text,need,limit}, note?}`
+  - support = 特殊回路「演算力支援」（S3 = Ver4.0〜4.4 の全段階にある。**S3 の新しい期を追加するときは前期の support を引き継ぐ**。効果値が変わっていないかは確認）。無い期では画面にも出ない
   - enemies[].desc は「1ラウンド目で有効化\n<危機対応·…>\n本文\n\n2ラウンド目で有効化\n<危機進化·…>\n本文」の形式
   - ページは start/end から「今日の開催期間」を判定して初期表示・切替バナーに使う。periods の並びは start 降順にページ側で整える。verified:false は「要確認」表示
 - `src/index.html`, `src/style.css`, `src/js/NN-*.js`（番号順に連結）, `src/vendor/`（SortableJS・html2canvas 同梱）
@@ -29,6 +30,9 @@ GitHub 操作は gh CLI（`C:\Program Files\GitHub CLI\gh.exe`、sekiguchi-sechi
 - 2026-09-12: Claude Artifact（管理用・提供用）を廃止して GitHub Pages に一本化。同日リファクタリング（src/ 分割・管理用コード削除・検証つき build・ライブラリ同梱・CI 追加）
 - 編成・所持はユーザーのブラウザ localStorage にのみ保存（サーバー側には何も持たない）
 - 2026-11-22: ローテ機能を追加（`src/js/65-rotations.js`）。ヘッダー「ローテ登録」でキャラ3人＋区分別の手順を登録し、各チームはプルダウンでローテを紐づけ→ボタンでモーダル閲覧。チームのメモ欄は廃止（既存メモは「旧メモ」として表示・削除可）。state は v4（`rotations[]`、team.`rot`）
+
+- 2026-12-29: S3-1(Ver4.0) と特殊回路「演算力支援」を追加（`src/js/67-support.js`、state は v5・team.`sup`）。選んだ3人は疲労度を全消費＝他チームに入れられない扱い
+- ボスのバナー画像（436x114）は、ゲーム内「残像図鑑」のスクショ左側リスト（未選択の行）から切り出せる
 
 ## 期の規則（2026-10-07 確認）
 - 新しい挑戦段階（期）は **Ver 配信日の1週間後 05:00 に開始**し、次 Ver 配信日 04:59 に終了する（例: Ver3.6 配信 8/20 → S2-2 は 8/27〜9/30、Ver3.7 配信 9/30 → S2-3 は 10/7〜11/12 見込み）。期の開始を Ver 配信日と同一視しない

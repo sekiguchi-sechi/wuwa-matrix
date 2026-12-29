@@ -6,8 +6,8 @@ $("#teams").addEventListener("click", e => {
   const team = teamById(teamEl.dataset.tid); if (!team) return;
   const i = teams().indexOf(team);
   if (e.target.closest("button[data-act='clear']")) {
-    if (!team.members.length) return;
-    pushUndo(); team.members = []; commit(); toast(`${teamLabel(team, i)} を空にしました`, undoAction()); return;
+    if (!team.members.length && !team.sup.length) return;
+    pushUndo(); team.members = []; team.sup = []; commit(); toast(`${teamLabel(team, i)} を空にしました`, undoAction()); return;
   }
   if (e.target.closest("button[data-act='del']")) {
     if (team.members.length && !confirm(`${teamLabel(team, i)}（${team.members.length}人）を削除しますか？`)) return;
@@ -17,6 +17,8 @@ $("#teams").addEventListener("click", e => {
   const act = e.target.closest("button[data-act]")?.dataset.act;
   if (act === "rot-view") { openRotView(team.rot, team.id); return; }
   if (act === "rot-unlink") { pushUndo(); team.rot = ""; commit(); toast("ローテの紐づけを外しました", undoAction()); return; }
+  if (act === "sup-edit") { openSupportModal(team.id); return; }
+  if (act === "sup-del") { pushUndo(); team.sup = []; commit(); toast(`${support().name}を外しました`, undoAction()); return; }
   if (act === "memo-del") { pushUndo(); team.memo = ""; commit(); toast("旧メモを削除しました", undoAction()); return; }
   const card = e.target.closest(".card");
   if (card) {
@@ -76,7 +78,7 @@ $("#btn-prev").addEventListener("click", () => {
   const src = prev && state.plans[prev.id];
   if (!prev || !src || !src.teams.some(t => t.members.length)) { toast(prev ? `${prev.label} の編成がありません` : "前の期間がありません"); return; }
   if (teams().some(t => t.members.length) && !confirm(`${period().label} の現在の編成を ${prev.label} の編成で置き換えますか？`)) return;
-  pushUndo(); plan().teams = src.teams.map(t => normTeam({ ...t, id: uid() })); state.activeTeam = null; commit();
+  pushUndo(); plan().teams = src.teams.map(t => normTeam({ ...t, id: uid(), sup: support() ? t.sup : [] })); state.activeTeam = null; commit();
   const over = CHARACTERS.filter(isOver).length;
   toast(`${prev.label} の編成をコピーしました${over ? `（出撃回数の超過 ${over}人）` : ""}`, undoAction());
 });

@@ -9,7 +9,8 @@ const state = {
 };
 
 function normTeam(t) {
-  return { id: t.id || uid(), name: t.name || "", memo: t.memo || "", rot: t.rot || "", members: Array.isArray(t.members) ? t.members.slice() : [] };
+  return { id: t.id || uid(), name: t.name || "", memo: t.memo || "", rot: t.rot || "", members: Array.isArray(t.members) ? t.members.slice() : [],
+    sup: Array.isArray(t.sup) ? t.sup.filter(id => CHAR_BY_ID.has(id)) : [] };   // sup: 演算力支援で消費するキャラ（67-support.js）
 }
 const newTeams = n => Array.from({ length: n }, () => normTeam({}));
 
@@ -26,11 +27,12 @@ const teamLabel = (t, i) => t.name || `チーム ${i + 1}`;
 const period = () => periodById(state.period) || PERIODS[0] || null;
 const maxDeploy = c => inList(c, period()?.twice) ? 2 : 1;
 const isOwned = id => !state.owned.length || state.owned.includes(id);
-const usedCount = id => teams().reduce((n, t) => n + (t.members.includes(id) ? 1 : 0), 0);
+/** 消費した疲労度。出撃は1、演算力支援に選ぶと全部（＝出撃上限ぶん）消費する */
+const usedCount = id => teams().reduce((n, t) => n + (t.members.includes(id) ? 1 : 0) + (supOf(t).includes(id) ? maxDeploy(charById(id)) : 0), 0);
 const isOver = c => usedCount(c.id) > maxDeploy(c);
 
 /* --- 永続化 --- */
-function stateDoc() { return { v: 4, period: state.period, owned: state.owned, plans: state.plans, rotations: state.rotations, ui: state.ui }; }
+function stateDoc() { return { v: 5, period: state.period, owned: state.owned, plans: state.plans, rotations: state.rotations, ui: state.ui }; }
 function hydrate(d) {
   if (!d || typeof d !== "object") return;
   if (d.period) state.period = d.period;
@@ -70,6 +72,7 @@ function canAdd(team, id, opts = {}) {
   if (!isOwned(id)) return say(`${c.name} は未所持です（所持キャラ登録で追加）`);
   if (team.members.includes(id)) return say(`${c.name} はこのチームに既にいます`);
   if (team.members.length >= TEAM_SIZE) return say(`このチームは満員です（最大${TEAM_SIZE}人）`);
+  if (isSupporting(id)) return say(`${c.name} は${support().name}で疲労度を消費しています`);
   let used = usedCount(id);
   if (opts.from && opts.from.members.includes(id)) used--;
   if (used >= maxDeploy(c)) return say(`${c.name} は出撃回数の上限（${maxDeploy(c)}回）です`);

@@ -24,6 +24,7 @@ function cardHtml(c, opts = {}) {
   }
   const over = opts.over && isOver(c);
   if (over) badge = `<span class="badge">超過</span>`; else if (c.upcoming) badge = `<span class="badge">未実装</span>`;
+  else if (opts.dep && isSupporting(c.id)) badge = `<span class="badge sup">支援</span>`;
   const cls = ["card", opts.cls || "", over ? "over" : ""].join(" ").trim();
   const label = `${c.name}、${attr}、★${c.rank}${c.upcoming ? "、未実装" : ""}${depText}${over ? "、出撃回数超過" : ""}`;
   return `<div class="${cls}" data-id="${esc(c.id)}" style="--ecol:var(--e-${attr})" role="button" tabindex="0" aria-label="${esc(label)}" title="${esc(label)}">
@@ -35,7 +36,7 @@ function renderHeader() {
   $("#hdr-ver").textContent = p ? `${p.label} ${p.ver}` : "";
   const over = CHARACTERS.filter(isOver).length;
   $("#stat").innerHTML = over ? `<span class="warn-n">出撃回数の超過 ${over}人</span>` : "";
-  $("#team-count").textContent = `${teams().length}チーム`;
+  $("#team-count").textContent = `${teams().length}チーム` + (support() ? `・${support().name} 残り${supLeft()}/${support().limit}` : "");
 }
 
 function renderBanner() {
@@ -55,13 +56,14 @@ function renderTeams() {
         <div class="trow">
           <span class="tno">${i + 1}</span>
           <input type="text" class="tname" value="${esc(t.name)}" placeholder="チーム ${i + 1}" aria-label="チーム名" maxlength="${NAME_MAX}">
-          <button class="small" data-act="clear" title="このチームを空にする" ${t.members.length ? "" : "disabled"}>空にする</button>
+          <button class="small" data-act="clear" title="このチームを空にする" ${t.members.length || t.sup.length ? "" : "disabled"}>空にする</button>
           <button class="small danger" data-act="del" title="このチームを削除する">削除</button>
         </div>
         <div class="slots" data-tid="${esc(t.id)}">
           ${t.members.map(id => { const c = charById(id); return c ? cardHtml(c, { over: true }) : `<div class="card" data-id="${esc(id)}"><span class="nm">不明: ${esc(id)}</span></div>`; }).join("")}
           <div class="slotbg" aria-hidden="true">${Array.from({ length: TEAM_SIZE }, () => `<i>空き</i>`).join("")}</div>
         </div>
+        ${supRowHtml(t)}
         ${rotRowHtml(t)}
       </div>
     </div>`).join("");
@@ -98,6 +100,7 @@ function renderEnemies() {
       <span>2回出撃可</span><b class="chips">${chips(p.twice)}</b>
     </div>
     ${p.circuits && p.circuits.length ? `<details class="circ"><summary>増幅回路（${p.circuits.length}）</summary>${p.circuits.map(c => `<div class="ci"><b>${esc(c.name)}</b>${esc(c.text)}</div>`).join("")}</details>` : ""}
+    ${p.support ? `<div class="supinfo"><b>特殊回路：${esc(p.support.name)}</b>${esc(p.support.text)}<small>奇点拡張のみ・${p.support.limit}回まで。疲労度を消費していない限定★5を${p.support.need}人選び、その疲労度をすべて消費して発動。</small></div>` : ""}
     ${(p.enemies || []).map(e => `<div class="enemy" style="--ecol:var(--e-${ATTRS.includes(e.attr) ? e.attr : "物理"})">
         ${e.icon ? `<img src="${esc(e.icon)}" alt="">` : ""}
         <div class="en"><span class="ech">${esc(e.attr)}</span>${esc(e.name)}</div>

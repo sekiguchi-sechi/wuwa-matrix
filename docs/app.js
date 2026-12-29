@@ -68,7 +68,8 @@ const state = {
 };
 
 function normTeam(t) {
-  return { id: t.id || uid(), name: t.name || "", memo: t.memo || "", rot: t.rot || "", members: Array.isArray(t.members) ? t.members.slice() : [] };
+  return { id: t.id || uid(), name: t.name || "", memo: t.memo || "", rot: t.rot || "", members: Array.isArray(t.members) ? t.members.slice() : [],
+    sup: Array.isArray(t.sup) ? t.sup.filter(id => CHAR_BY_ID.has(id)) : [] };   // sup: 演算力支援で消費するキャラ（67-support.js）
 }
 const newTeams = n => Array.from({ length: n }, () => normTeam({}));
 
@@ -85,11 +86,12 @@ const teamLabel = (t, i) => t.name || `チーム ${i + 1}`;
 const period = () => periodById(state.period) || PERIODS[0] || null;
 const maxDeploy = c => inList(c, period()?.twice) ? 2 : 1;
 const isOwned = id => !state.owned.length || state.owned.includes(id);
-const usedCount = id => teams().reduce((n, t) => n + (t.members.includes(id) ? 1 : 0), 0);
+/** 消費した疲労度。出撃は1、演算力支援に選ぶと全部（＝出撃上限ぶん）消費する */
+const usedCount = id => teams().reduce((n, t) => n + (t.members.includes(id) ? 1 : 0) + (supOf(t).includes(id) ? maxDeploy(charById(id)) : 0), 0);
 const isOver = c => usedCount(c.id) > maxDeploy(c);
 
 /* --- 永続化 --- */
-function stateDoc() { return { v: 4, period: state.period, owned: state.owned, plans: state.plans, rotations: state.rotations, ui: state.ui }; }
+function stateDoc() { return { v: 5, period: state.period, owned: state.owned, plans: state.plans, rotations: state.rotations, ui: state.ui }; }
 function hydrate(d) {
   if (!d || typeof d !== "object") return;
   if (d.period) state.period = d.period;
@@ -129,6 +131,7 @@ function canAdd(team, id, opts = {}) {
   if (!isOwned(id)) return say(`${c.name} は未所持です（所持キャラ登録で追加）`);
   if (team.members.includes(id)) return say(`${c.name} はこのチームに既にいます`);
   if (team.members.length >= TEAM_SIZE) return say(`このチームは満員です（最大${TEAM_SIZE}人）`);
+  if (isSupporting(id)) return say(`${c.name} は${support().name}で疲労度を消費しています`);
   let used = usedCount(id);
   if (opts.from && opts.from.members.includes(id)) used--;
   if (used >= maxDeploy(c)) return say(`${c.name} は出撃回数の上限（${maxDeploy(c)}回）です`);
@@ -175,6 +178,7 @@ function cardHtml(c, opts = {}) {
   }
   const over = opts.over && isOver(c);
   if (over) badge = `<span class="badge">超過</span>`; else if (c.upcoming) badge = `<span class="badge">未実装</span>`;
+  else if (opts.dep && isSupporting(c.id)) badge = `<span class="badge sup">支援</span>`;
   const cls = ["card", opts.cls || "", over ? "over" : ""].join(" ").trim();
   const label = `${c.name}、${attr}、★${c.rank}${c.upcoming ? "、未実装" : ""}${depText}${over ? "、出撃回数超過" : ""}`;
   return `<div class="${cls}" data-id="${esc(c.id)}" style="--ecol:var(--e-${attr})" role="button" tabindex="0" aria-label="${esc(label)}" title="${esc(label)}">
@@ -186,7 +190,7 @@ function renderHeader() {
   $("#hdr-ver").textContent = p ? `${p.label} ${p.ver}` : "";
   const over = CHARACTERS.filter(isOver).length;
   $("#stat").innerHTML = over ? `<span class="warn-n">出撃回数の超過 ${over}人</span>` : "";
-  $("#team-count").textContent = `${teams().length}チーム`;
+  $("#team-count").textContent = `${teams().length}チーム` + (support() ? `・${support().name} 残り${supLeft()}/${support().limit}` : "");
 }
 
 function renderBanner() {
@@ -206,13 +210,14 @@ function renderTeams() {
         <div class="trow">
           <span class="tno">${i + 1}</span>
           <input type="text" class="tname" value="${esc(t.name)}" placeholder="チーム ${i + 1}" aria-label="チーム名" maxlength="${NAME_MAX}">
-          <button class="small" data-act="clear" title="このチームを空にする" ${t.members.length ? "" : "disabled"}>空にする</button>
+          <button class="small" data-act="clear" title="このチームを空にする" ${t.members.length || t.sup.length ? "" : "disabled"}>空にする</button>
           <button class="small danger" data-act="del" title="このチームを削除する">削除</button>
         </div>
         <div class="slots" data-tid="${esc(t.id)}">
           ${t.members.map(id => { const c = charById(id); return c ? cardHtml(c, { over: true }) : `<div class="card" data-id="${esc(id)}"><span class="nm">不明: ${esc(id)}</span></div>`; }).join("")}
           <div class="slotbg" aria-hidden="true">${Array.from({ length: TEAM_SIZE }, () => `<i>空き</i>`).join("")}</div>
         </div>
+        ${supRowHtml(t)}
         ${rotRowHtml(t)}
       </div>
     </div>`).join("");
@@ -249,6 +254,7 @@ function renderEnemies() {
       <span>2回出撃可</span><b class="chips">${chips(p.twice)}</b>
     </div>
     ${p.circuits && p.circuits.length ? `<details class="circ"><summary>増幅回路（${p.circuits.length}）</summary>${p.circuits.map(c => `<div class="ci"><b>${esc(c.name)}</b>${esc(c.text)}</div>`).join("")}</details>` : ""}
+    ${p.support ? `<div class="supinfo"><b>特殊回路：${esc(p.support.name)}</b>${esc(p.support.text)}<small>奇点拡張のみ・${p.support.limit}回まで。疲労度を消費していない限定★5を${p.support.need}人選び、その疲労度をすべて消費して発動。</small></div>` : ""}
     ${(p.enemies || []).map(e => `<div class="enemy" style="--ecol:var(--e-${ATTRS.includes(e.attr) ? e.attr : "物理"})">
         ${e.icon ? `<img src="${esc(e.icon)}" alt="">` : ""}
         <div class="en"><span class="ech">${esc(e.attr)}</span>${esc(e.name)}</div>
@@ -425,7 +431,7 @@ async function saveAsImage() {
 async function copyTeamsText() {
   const p = period();
   const lines = [`【終焉マトリクス ${p ? p.label + " " + p.ver : ""}】`].concat(teams().map((t, i) =>
-    `${teamLabel(t, i)}: ${t.members.map(id => charById(id)?.name || id).join(" / ") || "（空）"}${rotById(t.rot) ? `　［ローテ: ${rotLabel(rotById(t.rot))}］` : ""}${t.memo ? `　※${t.memo}` : ""}`));
+    `${teamLabel(t, i)}: ${t.members.map(id => charById(id)?.name || id).join(" / ") || "（空）"}${rotById(t.rot) ? `　［ローテ: ${rotLabel(rotById(t.rot))}］` : ""}${supOf(t).length ? `　［${support().name}: ${supOf(t).map(charName).join("・")}］` : ""}${t.memo ? `　※${t.memo}` : ""}`));
   const text = lines.join("\n");
   try { await navigator.clipboard.writeText(text); toast("テキストをコピーしました"); }
   catch (e) { openModal("編成テキスト", `<textarea rows="12" readonly>${esc(text)}</textarea>`, ``); }
@@ -678,6 +684,67 @@ function openRotEditor(id, opts = {}) {
   });
 }
 
+/* ==== 67-support.js ==== */
+/* ---------- 特殊回路「演算力支援」 ----------
+   期間データの support:{name,effect,text,need,limit} がある期だけ有効（S3-1〜）。
+   疲労度を消費していない限定★5を need 人選び、全疲労度を消費してチームにバフを付ける。1期 limit チームまで。
+   限定★5 = rank 5 かつ data.json で standard:true（恒常・漂泊者）でないキャラ。 */
+const support = () => period()?.support || null;
+const supOf = t => support() ? t.sup : [];
+const isSupporting = id => teams().some(t => supOf(t).includes(id));
+const supLeft = () => Math.max(0, support().limit - teams().filter(t => t.sup.length).length);
+
+/** team の支援に選べない理由（選べるなら ""）。team 自身の現在の支援枠は消費に数えない */
+function supBlockReason(c, team) {
+  if (teams().some(t => t !== team && supOf(t).includes(c.id))) return "他チームの支援";
+  if (teams().some(t => t.members.includes(c.id))) return "編成済み";
+  return "";
+}
+
+/* --- 配置エリアの支援欄 --- */
+function supRowHtml(t) {
+  const s = support(); if (!s) return "";
+  if (t.sup.length) return `<div class="trot"><button class="rotbtn supbtn" data-act="sup-edit" title="${esc(s.name)}: ${esc(t.sup.map(charName).join("・"))}" aria-label="${esc(s.name)}を変更（${esc(t.sup.map(charName).join("・"))}）">${t.sup.map(id => miniIcon(id)).join("")}<span>${esc(s.name)} ${esc(s.effect)}</span></button><button class="small ghost" data-act="sup-del" title="${esc(s.name)}を外す" aria-label="${esc(s.name)}を外す">×</button></div>`;
+  return supLeft() ? `<div class="trot"><button class="supadd" data-act="sup-edit">＋ ${esc(s.name)}（${esc(s.effect)}）</button></div>` : "";
+}
+
+/* --- 協力共鳴者の選択 --- */
+function openSupportModal(teamId) {
+  const s = support(), team = teamById(teamId); if (!s || !team) return;
+  if (!team.sup.length && !supLeft()) { toast(`${s.name}は${s.limit}回までです`); return; }
+  const list = CHARACTERS.filter(c => c.rank === 5 && !c.standard && isOwned(c.id) && (!c.upcoming || state.ui.showUpcoming));
+  const draft = new Set(team.sup.filter(id => { const c = charById(id); return list.includes(c) && !supBlockReason(c, team); }));
+  const card = c => {
+    const why = supBlockReason(c, team);
+    return `<div class="supcell${why ? " ng" : ""}">${cardHtml(c, { cls: draft.has(c.id) ? "own" : "" })}${why ? `<small>${why}</small>` : ""}</div>`;
+  };
+  const m = openModal(`${s.name}（${teamLabel(team, teams().indexOf(team))}）`, `
+    <div class="kv" style="margin-bottom:8px;color:var(--muted)">${esc(s.text)}選んだ${s.need}人は疲労度をすべて消費し、この期の他のチームでは使えなくなります。<b id="sup-n" aria-live="polite"></b></div>
+    <div class="ownergrid">${list.map(card).join("") || `<div class="empty" style="grid-column:1/-1">対象の限定★5がいません</div>`}</div>`,
+    `<button data-clear>選択を解除</button><span class="sp"></span><button class="primary" data-save>決定</button>`);
+  const upd = () => {
+    $("#sup-n", m).textContent = `選択 ${draft.size}/${s.need}`;
+    $("[data-save]", m).disabled = draft.size !== s.need;
+    $$(".ownergrid .card", m).forEach(el => el.classList.toggle("own", draft.has(el.dataset.id)));
+  };
+  upd();
+  m.addEventListener("click", e => {
+    const el = e.target.closest(".ownergrid .card");
+    if (el) {
+      const id = el.dataset.id, c = charById(id), why = supBlockReason(c, team);
+      if (why) { toast(`${c.name} は選べません（${why}）`); return; }
+      if (draft.has(id)) draft.delete(id);
+      else if (draft.size >= s.need) { toast(`選べるのは${s.need}人までです`); return; }
+      else draft.add(id);
+      upd(); return;
+    }
+    if (e.target.closest("[data-clear]")) { draft.clear(); upd(); return; }
+    if (e.target.closest("[data-save]") && draft.size === s.need) {
+      pushUndo(); team.sup = [...draft]; closeModal(); commit(); toast(`${s.name}を設定しました`, undoAction());
+    }
+  });
+}
+
 /* ==== 70-events.js ==== */
 /* ---------- イベント ---------- */
 /* 配置エリア: クリックで外す／チームを選択／空にする */
@@ -687,8 +754,8 @@ $("#teams").addEventListener("click", e => {
   const team = teamById(teamEl.dataset.tid); if (!team) return;
   const i = teams().indexOf(team);
   if (e.target.closest("button[data-act='clear']")) {
-    if (!team.members.length) return;
-    pushUndo(); team.members = []; commit(); toast(`${teamLabel(team, i)} を空にしました`, undoAction()); return;
+    if (!team.members.length && !team.sup.length) return;
+    pushUndo(); team.members = []; team.sup = []; commit(); toast(`${teamLabel(team, i)} を空にしました`, undoAction()); return;
   }
   if (e.target.closest("button[data-act='del']")) {
     if (team.members.length && !confirm(`${teamLabel(team, i)}（${team.members.length}人）を削除しますか？`)) return;
@@ -698,6 +765,8 @@ $("#teams").addEventListener("click", e => {
   const act = e.target.closest("button[data-act]")?.dataset.act;
   if (act === "rot-view") { openRotView(team.rot, team.id); return; }
   if (act === "rot-unlink") { pushUndo(); team.rot = ""; commit(); toast("ローテの紐づけを外しました", undoAction()); return; }
+  if (act === "sup-edit") { openSupportModal(team.id); return; }
+  if (act === "sup-del") { pushUndo(); team.sup = []; commit(); toast(`${support().name}を外しました`, undoAction()); return; }
   if (act === "memo-del") { pushUndo(); team.memo = ""; commit(); toast("旧メモを削除しました", undoAction()); return; }
   const card = e.target.closest(".card");
   if (card) {
@@ -757,7 +826,7 @@ $("#btn-prev").addEventListener("click", () => {
   const src = prev && state.plans[prev.id];
   if (!prev || !src || !src.teams.some(t => t.members.length)) { toast(prev ? `${prev.label} の編成がありません` : "前の期間がありません"); return; }
   if (teams().some(t => t.members.length) && !confirm(`${period().label} の現在の編成を ${prev.label} の編成で置き換えますか？`)) return;
-  pushUndo(); plan().teams = src.teams.map(t => normTeam({ ...t, id: uid() })); state.activeTeam = null; commit();
+  pushUndo(); plan().teams = src.teams.map(t => normTeam({ ...t, id: uid(), sup: support() ? t.sup : [] })); state.activeTeam = null; commit();
   const over = CHARACTERS.filter(isOver).length;
   toast(`${prev.label} の編成をコピーしました${over ? `（出撃回数の超過 ${over}人）` : ""}`, undoAction());
 });

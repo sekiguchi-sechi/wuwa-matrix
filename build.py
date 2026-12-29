@@ -81,6 +81,10 @@ def validate(d):
             icon = e.get("icon") or ""
             if icon and not (ASSETS / icon).is_file():
                 errs.append(f"periods[{pid}] {e.get('name')}: icon が存在しない {icon}")
+        sup = p.get("support")
+        if sup is not None and not (sup.get("name") and sup.get("effect") and sup.get("text")
+                                    and isinstance(sup.get("need"), int) and isinstance(sup.get("limit"), int)):
+            errs.append(f"periods[{pid}]: support は name/effect/text と整数の need/limit が必要")
         for n in (p.get("crisis") or []) + (p.get("twice") or []):
             if not any(match_name(c, n) for c in chars):
                 errs.append(f"periods[{pid}]: crisis/twice の名前がキャラ一覧に無い {n!r}")
