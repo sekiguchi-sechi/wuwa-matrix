@@ -7,7 +7,7 @@
 <meta name="description" content="鳴潮「終焉マトリクス」のチーム編成シミュレーター。所持キャラの登録、チーム編成、期間ごとの敵情報の確認ができます。">
 <script>/* 初回描画前にテーマを適用（ちらつき防止） */try{var t=localStorage.getItem("dm_theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t;}catch(e){}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
-<link rel="stylesheet" href="style.css?v=d35ded81">
+<link rel="stylesheet" href="style.css?v=447398cb">
 <script src="vendor/Sortable.min.js"></script>
 <script src="data.js?v=a18fc2c1"></script>
 </head>
@@ -51,6 +51,17 @@
       <label class="chk"><input type="checkbox" id="chk-all"> 未所持も表示</label>
       <label class="chk"><input type="checkbox" id="chk-up"> 未実装も表示</label>
     </div>
+    <div class="rfilter" id="roster-filter">
+      <div class="fh">
+        <button class="small ghost" id="btn-filter" aria-expanded="false" aria-controls="filter-body">絞り込み・並びかえ</button>
+        <span class="fsum" id="filter-sum"></span>
+        <button class="small" id="btn-filter-clear" hidden>解除</button>
+      </div>
+      <div id="filter-body" hidden>
+        <div class="frow" role="group" aria-label="属性で絞り込み"><span>属性</span><div class="fbtns" id="filter-attrs"></div></div>
+        <div class="frow" role="group" aria-label="並び順"><span>並び</span><div class="fbtns"><button class="small" data-sort="new">新しい順</button><button class="small" data-sort="attr">属性順</button></div></div>
+      </div>
+    </div>
     <div class="pb"><div class="roster" id="roster"></div></div>
   </section>
 </div>
@@ -64,6 +75,6 @@
 <div id="modal-root"></div>
 <div class="toast" id="toast" role="status"><span id="toast-msg"></span><button id="toast-act" hidden></button></div>
 
-<script src="app.js?v=285f4641"></script>
+<script src="app.js?v=e61a6bbc"></script>
 </body>
 </html>

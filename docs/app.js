@@ -6,6 +6,7 @@
 const TEAM_SIZE = 3;          // 1チームの人数
 const INITIAL_TEAMS = 6;      // 初期・リセット後のチーム数（上限なし）
 const ATTRS = ["回折", "気動", "凝縮", "消滅", "焦熱", "電導", "物理"];
+const ELEMENTS = ["凝縮", "焦熱", "電導", "気動", "回折", "消滅"];   // キャラの属性（絞り込みボタン・属性順の並び）
 const NAME_MAX = 20;
 const TOAST_MS = 1800, TOAST_UNDO_MS = 7000;
 const DRAG_DELAY = 120;       // タッチ時の長押し判定(ms)
@@ -64,7 +65,7 @@ const state = {
   plans: {},             // { [periodId]: { teams: [...] } } 期間ごとの編成
   rotations: [],         // 登録したローテ（期間をまたいで共通。65-rotations.js）
   activeTeam: null,      // クリック追加の対象チームID（非永続）
-  ui: { showAll: false, showUpcoming: false },
+  ui: { showAll: false, showUpcoming: false, attrs: [], sort: "new", filterOpen: false },   // attrs: 絞り込む属性（空 = すべて）
 };
 
 function normTeam(t) {
@@ -101,7 +102,8 @@ function hydrate(d) {
     for (const k in d.plans) state.plans[k] = { teams: (d.plans[k].teams || []).map(normTeam) };
   }
   if (Array.isArray(d.rotations)) state.rotations = d.rotations.map(normRot);
-  if (d.ui && typeof d.ui === "object") state.ui = { ...state.ui, showAll: !!d.ui.showAll, showUpcoming: !!d.ui.showUpcoming };
+  if (d.ui && typeof d.ui === "object") state.ui = { ...state.ui, showAll: !!d.ui.showAll, showUpcoming: !!d.ui.showUpcoming,
+    attrs: ELEMENTS.filter(a => Array.isArray(d.ui.attrs) && d.ui.attrs.includes(a)), sort: d.ui.sort === "attr" ? "attr" : "new", filterOpen: !!d.ui.filterOpen };
 }
 function loadState() {
   hydrate(lsGet(LS.state));
@@ -224,11 +226,26 @@ function renderTeams() {
   initSlotSortables();
 }
 
+/** 絞り込み・並びかえ欄。たたんでいても、効いている条件と解除ボタンは見せる */
+function renderFilter() {
+  const { attrs, sort, filterOpen } = state.ui;
+  $("#btn-filter").setAttribute("aria-expanded", filterOpen);
+  $("#filter-body").hidden = !filterOpen;
+  $("#filter-sum").textContent = [attrs.join("・"), sort === "attr" ? "属性順" : ""].filter(Boolean).join(" / ");
+  $("#btn-filter-clear").hidden = !attrs.length && sort === "new";
+  $$("#filter-body [data-attr]").forEach(b => b.setAttribute("aria-pressed", b.dataset.attr ? attrs.includes(b.dataset.attr) : !attrs.length));
+  $$("#filter-body [data-sort]").forEach(b => b.setAttribute("aria-pressed", b.dataset.sort === sort));
+}
+
 function renderRoster() {
+  renderFilter();
+  const { attrs, sort } = state.ui;
   const showAll = state.ui.showAll || !state.owned.length;
-  const list = CHARACTERS.filter(c => (showAll || state.owned.includes(c.id)) && (state.ui.showUpcoming || !c.upcoming));
+  const list = CHARACTERS.filter(c => (showAll || state.owned.includes(c.id)) && (state.ui.showUpcoming || !c.upcoming) && (!attrs.length || attrs.includes(c.attr)));
+  if (sort === "attr") list.sort((a, b) => ELEMENTS.indexOf(a.attr) - ELEMENTS.indexOf(b.attr));   // 同じ属性の中は元の並び（新しい順）のまま
+  const none = list.length ? "" : `<div class="empty" style="grid-column:1/-1">条件に合うキャラがいません</div>`;
   const hint = state.owned.length ? "" : `<div class="empty" style="grid-column:1/-1;padding:6px 8px">所持キャラが未登録のため全キャラを表示中。「所持キャラ登録」で絞り込めます。</div>`;
-  $("#roster").innerHTML = hint + list.map(c => cardHtml(c, {
+  $("#roster").innerHTML = hint + none + list.map(c => cardHtml(c, {
     dep: true, over: true,
     cls: (usedCount(c.id) >= maxDeploy(c) ? "used" : "") + (isOwned(c.id) ? "" : " notown"),
   })).join("");
@@ -809,6 +826,17 @@ document.addEventListener("keydown", e => {
 
 $("#chk-all").addEventListener("change", e => { state.ui.showAll = e.target.checked; saveState(); renderRoster(); });
 $("#chk-up").addEventListener("change", e => { state.ui.showUpcoming = e.target.checked; saveState(); renderRoster(); });
+/* 絞り込み・並びかえ（属性は複数選べる） */
+$("#filter-attrs").innerHTML = `<button class="small" data-attr="">すべて</button>` + ELEMENTS.map(a => `<button class="small" data-attr="${a}" style="--ecol:var(--e-${a})">${a}</button>`).join("");
+$("#roster-filter").addEventListener("click", e => {
+  const b = e.target.closest("button"), ui = state.ui; if (!b) return;
+  if (b.id === "btn-filter") ui.filterOpen = !ui.filterOpen;
+  else if (b.id === "btn-filter-clear") { ui.attrs = []; ui.sort = "new"; }
+  else if (b.dataset.sort) ui.sort = b.dataset.sort;
+  else if (b.dataset.attr === "") ui.attrs = [];
+  else ui.attrs = ELEMENTS.filter(a => ui.attrs.includes(a) !== (a === b.dataset.attr));
+  saveState(); renderRoster();
+});
 $("#btn-addteam").addEventListener("click", () => { const t = normTeam({}); teams().push(t); state.activeTeam = t.id; commit(); });
 $("#period-sel").addEventListener("change", e => changePeriod(e.target.value));
 $("#banner").addEventListener("click", e => {

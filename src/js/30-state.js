@@ -5,7 +5,7 @@ const state = {
   plans: {},             // { [periodId]: { teams: [...] } } 期間ごとの編成
   rotations: [],         // 登録したローテ（期間をまたいで共通。65-rotations.js）
   activeTeam: null,      // クリック追加の対象チームID（非永続）
-  ui: { showAll: false, showUpcoming: false },
+  ui: { showAll: false, showUpcoming: false, attrs: [], sort: "new", filterOpen: false },   // attrs: 絞り込む属性（空 = すべて）
 };
 
 function normTeam(t) {
@@ -42,7 +42,8 @@ function hydrate(d) {
     for (const k in d.plans) state.plans[k] = { teams: (d.plans[k].teams || []).map(normTeam) };
   }
   if (Array.isArray(d.rotations)) state.rotations = d.rotations.map(normRot);
-  if (d.ui && typeof d.ui === "object") state.ui = { ...state.ui, showAll: !!d.ui.showAll, showUpcoming: !!d.ui.showUpcoming };
+  if (d.ui && typeof d.ui === "object") state.ui = { ...state.ui, showAll: !!d.ui.showAll, showUpcoming: !!d.ui.showUpcoming,
+    attrs: ELEMENTS.filter(a => Array.isArray(d.ui.attrs) && d.ui.attrs.includes(a)), sort: d.ui.sort === "attr" ? "attr" : "new", filterOpen: !!d.ui.filterOpen };
 }
 function loadState() {
   hydrate(lsGet(LS.state));

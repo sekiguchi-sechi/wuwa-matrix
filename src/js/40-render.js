@@ -70,11 +70,26 @@ function renderTeams() {
   initSlotSortables();
 }
 
+/** 絞り込み・並びかえ欄。たたんでいても、効いている条件と解除ボタンは見せる */
+function renderFilter() {
+  const { attrs, sort, filterOpen } = state.ui;
+  $("#btn-filter").setAttribute("aria-expanded", filterOpen);
+  $("#filter-body").hidden = !filterOpen;
+  $("#filter-sum").textContent = [attrs.join("・"), sort === "attr" ? "属性順" : ""].filter(Boolean).join(" / ");
+  $("#btn-filter-clear").hidden = !attrs.length && sort === "new";
+  $$("#filter-body [data-attr]").forEach(b => b.setAttribute("aria-pressed", b.dataset.attr ? attrs.includes(b.dataset.attr) : !attrs.length));
+  $$("#filter-body [data-sort]").forEach(b => b.setAttribute("aria-pressed", b.dataset.sort === sort));
+}
+
 function renderRoster() {
+  renderFilter();
+  const { attrs, sort } = state.ui;
   const showAll = state.ui.showAll || !state.owned.length;
-  const list = CHARACTERS.filter(c => (showAll || state.owned.includes(c.id)) && (state.ui.showUpcoming || !c.upcoming));
+  const list = CHARACTERS.filter(c => (showAll || state.owned.includes(c.id)) && (state.ui.showUpcoming || !c.upcoming) && (!attrs.length || attrs.includes(c.attr)));
+  if (sort === "attr") list.sort((a, b) => ELEMENTS.indexOf(a.attr) - ELEMENTS.indexOf(b.attr));   // 同じ属性の中は元の並び（新しい順）のまま
+  const none = list.length ? "" : `<div class="empty" style="grid-column:1/-1">条件に合うキャラがいません</div>`;
   const hint = state.owned.length ? "" : `<div class="empty" style="grid-column:1/-1;padding:6px 8px">所持キャラが未登録のため全キャラを表示中。「所持キャラ登録」で絞り込めます。</div>`;
-  $("#roster").innerHTML = hint + list.map(c => cardHtml(c, {
+  $("#roster").innerHTML = hint + none + list.map(c => cardHtml(c, {
     dep: true, over: true,
     cls: (usedCount(c.id) >= maxDeploy(c) ? "used" : "") + (isOwned(c.id) ? "" : " notown"),
   })).join("");

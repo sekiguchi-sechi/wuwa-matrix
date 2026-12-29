@@ -61,6 +61,17 @@ document.addEventListener("keydown", e => {
 
 $("#chk-all").addEventListener("change", e => { state.ui.showAll = e.target.checked; saveState(); renderRoster(); });
 $("#chk-up").addEventListener("change", e => { state.ui.showUpcoming = e.target.checked; saveState(); renderRoster(); });
+/* 絞り込み・並びかえ（属性は複数選べる） */
+$("#filter-attrs").innerHTML = `<button class="small" data-attr="">すべて</button>` + ELEMENTS.map(a => `<button class="small" data-attr="${a}" style="--ecol:var(--e-${a})">${a}</button>`).join("");
+$("#roster-filter").addEventListener("click", e => {
+  const b = e.target.closest("button"), ui = state.ui; if (!b) return;
+  if (b.id === "btn-filter") ui.filterOpen = !ui.filterOpen;
+  else if (b.id === "btn-filter-clear") { ui.attrs = []; ui.sort = "new"; }
+  else if (b.dataset.sort) ui.sort = b.dataset.sort;
+  else if (b.dataset.attr === "") ui.attrs = [];
+  else ui.attrs = ELEMENTS.filter(a => ui.attrs.includes(a) !== (a === b.dataset.attr));
+  saveState(); renderRoster();
+});
 $("#btn-addteam").addEventListener("click", () => { const t = normTeam({}); teams().push(t); state.activeTeam = t.id; commit(); });
 $("#period-sel").addEventListener("change", e => changePeriod(e.target.value));
 $("#banner").addEventListener("click", e => {
